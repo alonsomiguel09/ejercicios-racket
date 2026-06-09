@@ -1,0 +1,186 @@
+#lang racket
+( require graphics/graphics )
+( require racket/gui/base )
+( open-graphics )
+( define memorama ( open-viewport "Memorama" 1000 600 ) )
+
+;  FILA 1 (Y = 100, X va cambiando) 
+((draw-rectangle memorama) (make-posn 100 100) 100 100 "black")
+((draw-rectangle memorama) (make-posn 200 100) 100 100 "black")
+((draw-rectangle memorama) (make-posn 300 100) 100 100 "black")
+((draw-rectangle memorama) (make-posn 400 100) 100 100 "black")
+
+;  FILA 2 (Y = 200, X va cambiando) 
+((draw-rectangle memorama) (make-posn 100 200) 100 100 "black")
+((draw-rectangle memorama) (make-posn 200 200) 100 100 "black")
+((draw-rectangle memorama) (make-posn 300 200) 100 100 "black")
+((draw-rectangle memorama) (make-posn 400 200) 100 100 "black")
+
+;  FILA 3 (Y = 300, X va cambiando)
+((draw-rectangle memorama) (make-posn 100 300) 100 100 "black")
+((draw-rectangle memorama) (make-posn 200 300) 100 100 "black")
+((draw-rectangle memorama) (make-posn 300 300) 100 100 "black")
+((draw-rectangle memorama) (make-posn 400 300) 100 100 "black")
+
+;  FILA 4 (Y = 400, X va cambiando)
+((draw-rectangle memorama) (make-posn 100 400) 100 100 "black")
+((draw-rectangle memorama) (make-posn 200 400) 100 100 "black")
+((draw-rectangle memorama) (make-posn 300 400) 100 100 "black")
+((draw-rectangle memorama) (make-posn 400 400) 100 100 "black")
+
+( define ( marcador ventana turno puntos-j1 puntos-j2 )
+   ( begin
+      ( ( draw-solid-rectangle ventana ) ( make-posn 520 100 ) 400 80 "black" )
+      ( ( draw-string ventana ) ( make-posn 550 120 )
+                                ( string-append "Turno jugador: " ( number->string turno ) ) "white" )
+      ( ( draw-string ventana ) ( make-posn 550 170 )
+                                ( string-append "Puntos jugador 1: " ( number->string puntos-j1 ) "     |     Puntos jugador 2:"( number->string puntos-j2 )) "white" )
+   )
+)
+(define (dibujar-mensaje ventana texto)
+  (begin
+    ; 1. Borramos el mensaje anterior (dibujamos un rectángulo negro en la zona de mensajes)
+    ((draw-solid-rectangle ventana) (make-posn 520 220) 450 50 "black")
+    ; 2. Dibujamos el nuevo texto
+    ((draw-string ventana) (make-posn 550 250) texto "yellow") ; Lo pongo amarillo para que resalte
+  )
+)
+( define radar "0000000000000000" )
+
+( define ( change radar-actual posicion  nuevo-valor )
+   ( string-append
+     ( substring radar-actual 0 posicion  )
+     nuevo-valor
+     ( substring radar-actual ( + posicion 1 ) )
+  )
+)
+(define (dibujar-carta-volteada ventana indice letra)
+  ((draw-string ventana) 
+   (make-posn 
+    (+ 100 (* (remainder indice 4) 100) 40)  ; Calcula la posición X
+    (+ 100 (* (quotient indice 4) 100) 60)  ; Calcula la posición Y
+   ) 
+   letra 
+   "yellow"))
+
+( define ( esperar-clic radar-actual tablero-oculto indice-carta-1 turno j1 j2 )
+   ( begin
+      ; Siempre actualizamos el marcador primero
+      ( marcador memorama turno j1 j2 )
+      
+      ;  Preguntamos si ya se encontraron las 8 parejas
+      ( if ( = ( + j1 j2 ) 8 )
+           
+           ; SI VERDADERO (Ya sumaron 8 puntos): Llamamos a la función final
+           ( determinar-ganador j1 j2 )
+           
+           ; SI FALSO (Aún faltan parejas): Seguimos jugando y esperamos el clic
+           ( procesar-coordenadas radar-actual tablero-oculto indice-carta-1 ( mouse-click-posn ( get-mouse-click memorama ) ) turno j1 j2 )
+      )
+   )
+)
+
+( define ( procesar-coordenadas radar-actual tablero-oculto indice-carta-1 posicion turno j1 j2 )
+   ( if ( and ( >= ( posn-x posicion ) 100 )
+              ( <  ( posn-x posicion ) 500 )
+              ( >= ( posn-y posicion ) 100 )
+              ( <  ( posn-y posicion ) 500 ) )
+        
+        ( revisar-jugada radar-actual tablero-oculto indice-carta-1 
+           ( + ( * ( - ( quotient ( posn-y posicion ) 100 ) 1 ) 4 )
+               ( - ( quotient ( posn-x posicion ) 100 ) 1 )
+           )
+           turno j1 j2
+        )
+        
+        ( esperar-clic radar-actual tablero-oculto indice-carta-1 turno j1 j2 )
+   )
+)
+
+( define ( revisar-jugada radar-actual tablero-oculto indice-carta-1 indice-tocado turno j1 j2 )
+   ( if ( string=? "0" ( substring radar-actual indice-tocado ( + indice-tocado 1 ) ) )
+                          
+   ( if ( = indice-carta-1 -1 )
+        ( begin
+           ( dibujar-mensaje memorama "Volteaste tú PRIMERA carta." )
+           ( dibujar-carta-volteada memorama indice-tocado ( substring tablero-oculto indice-tocado ( + indice-tocado 1 ) ) )
+           ( esperar-clic (change radar-actual indice-tocado ( substring tablero-oculto indice-tocado (+ indice-tocado 1)))
+                          tablero-oculto indice-tocado turno j1 j2 )
+        )
+        (if (= indice-carta-1 indice-tocado)
+            (begin
+              ( dibujar-mensaje memorama "¡No puedes tocar la misma carta! Toca otra.")
+              ( esperar-clic radar-actual tablero-oculto indice-carta-1 turno j1 j2 )
+            )
+            
+            ( begin
+               ( dibujar-mensaje memorama "Volteaste tú SEGUNDA carta." )
+               ( dibujar-carta-volteada memorama indice-tocado ( substring tablero-oculto indice-tocado ( + indice-tocado 1 ) ) )
+               ( sleep/yield 1) 
+               
+               ( if ( string=? ( substring tablero-oculto indice-carta-1 ( + indice-carta-1 1 ) )
+                               ( substring tablero-oculto indice-tocado ( + indice-tocado 1 ) )
+                    )
+                ; Si son iguales (PAREJA)
+                ( begin         
+                   ( dibujar-mensaje memorama "¡HICISTE PAREJA!" )
+                   ( if ( = turno 1 )
+                        ; Punto para J1
+                        ( esperar-clic ( change radar-actual indice-tocado ( substring tablero-oculto indice-tocado ( + indice-tocado 1 ) ) )
+                           tablero-oculto -1 1 ( + j1 1 ) j2 )
+                        ; Punto para J2 (¡Corregido a +1!)
+                        ( esperar-clic ( change radar-actual indice-tocado ( substring tablero-oculto indice-tocado ( + indice-tocado 1 ) ) )
+                           tablero-oculto -1 2 j1 ( + j2 1 ) )
+                   )
+                )
+                ; Si son diferentes
+                ( begin
+                   ( dibujar-mensaje memorama "Diferentes. Cambio de turno." )
+                   ( ( draw-solid-rectangle memorama ) ( make-posn ( + 100 ( * (remainder indice-carta-1 4) 100 ) ) ( + 100 ( * ( quotient indice-carta-1 4 ) 100 ) ) ) 100 100 "black")
+                   ( ( draw-solid-rectangle memorama ) ( make-posn ( + 100 ( * (remainder indice-tocado 4) 100) )   ( + 100 ( * ( quotient indice-tocado 4 ) 100 ) ) ) 100 100 "black")
+                   ( if (= turno 1)
+                        ; Falla J1, pasa el turno a 2
+                        ( esperar-clic ( change radar-actual indice-carta-1 "0") tablero-oculto -1 2 j1 j2)
+                        ; Falla J2, pasa el turno a 1
+                        ( esperar-clic ( change radar-actual indice-carta-1 "0") tablero-oculto -1 1 j1 j2)
+                   )
+                )
+               )
+            )
+        )
+   )
+   (begin
+     ( dibujar-mensaje memorama "Esa ya está volteada. ¡Toca otra!")
+     (esperar-clic radar-actual tablero-oculto indice-carta-1 turno j1 j2 )
+   )
+   )
+)
+(define (determinar-ganador j1 j2)
+  (if (> j1 j2)
+      (dibujar-mensaje memorama "¡FIN DEL JUEGO! GANÓ EL JUGADOR 1")
+      (if (< j1 j2)
+          (dibujar-mensaje memorama "¡FIN DEL JUEGO! GANÓ EL JUGADOR 2")
+          (dibujar-mensaje memorama "¡EMPATE TÉCNICO! BIEN JUGADO")
+      )
+  )
+)
+               
+; 1. LA FUNCIÓN PRINCIPAL (La que revisa si ya terminamos y saca el número al azar)
+(define (revolver-fichas fichas-restantes)
+  (if (= (string-length fichas-restantes) 0)
+      "" 
+      (sacar-ficha-al-azar fichas-restantes (random (string-length fichas-restantes)))))
+
+; 2. LA FUNCIÓN AYUDANTE 
+(define (sacar-ficha-al-azar fichas-restantes posicion-sorteada)
+   (string-append
+     (substring fichas-restantes posicion-sorteada (+ posicion-sorteada 1))
+     (revolver-fichas
+       (string-append
+         (substring fichas-restantes 0 posicion-sorteada)
+         (substring fichas-restantes (+ posicion-sorteada 1))
+       )
+     )
+   )
+)
+(esperar-clic "0000000000000000" (revolver-fichas "AABBCCDDEEFFGGHH") -1 1 0 0 )

@@ -1,0 +1,27 @@
+#lang racket
+
+( define encabezado
+  #("ID" "Nombre" "Apellido" "Edad" "Cargo" "Área" "Salario" "Ingreso" "Activo" "CC" )
+)
+
+( define anchos #(5 12 12 5 20 12 10 12 8 8 )
+)
+;Funciones que ayudan para repetir texto y espacios
+( define ( repetir texto veces )
+   ( if ( = veces 0 )
+        ""
+        ( string-append texto ( repetir texto ( - veces 1 ) ) )
+   )
+)
+( define ( espacios veces )
+   ( repetir " " veces )
+)
+( define ( ajustar texto ancho )
+   ( if ( > ( string-length ( format "~a" texto ) ) ancho )
+        ( substring ( format "~a" texto ) 0 ancho )
+        ( string-append
+          ( format "~a" texto )
+          ( espacios ( - ancho ( string-length ( format "~a" texto ) ) ) )
+        )
+   )
+)

@@ -1,0 +1,27 @@
+#lang racket
+(require 2htdp/image)
+(require 2htdp/universe)
+
+(define foto (bitmap "1.jpg"))
+
+
+(define (dibujar-pantalla n)
+  (if (> n 0)
+      
+      (place-image 
+       (rectangle 50 50 "solid" "gray")        
+       (+ (* (remainder (- n 1) 10) 50) 25)    
+       (+ (* (quotient (- n 1) 10) 50) 25)     
+       (dibujar-pantalla (- n 1)))             
+      
+      foto))
+( define ( reloj n )
+   ( if ( > n 0 )
+        ( - n 1 )
+        n
+   )
+)
+
+(big-bang 100
+  (to-draw dibujar-pantalla)
+  (on-tick reloj 0.5))
